@@ -1,0 +1,34 @@
+# Gateway — the cluster-wide entry point for external traffic.
+# One Gateway per cluster. Apps attach their HTTPRoutes to this.
+# Apply after Envoy Gateway is running:
+#   kubectl apply -f kubernetes/gateway/gateway.yaml
+#
+# After apply, get the NLB hostname:
+#   kubectl get gateway platform-gateway -n envoy-gateway-system
+# Then create a CNAME record in your DNS:
+#   myapp.example.com -> <nlb-hostname>.elb.<region>.amazonaws.com
+
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: platform-gateway
+  namespace: envoy-gateway-system
+spec:
+  gatewayClassName: envoy-gateway
+  listeners:
+    - name: http
+      port: 80
+      protocol: HTTP
+      allowedRoutes:
+        namespaces:
+          from: All
+    - name: https
+      port: 443
+      protocol: HTTPS
+      allowedRoutes:
+        namespaces:
+          from: All
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: platform-tls   # Created by cert-manager when an HTTPRoute requests it
