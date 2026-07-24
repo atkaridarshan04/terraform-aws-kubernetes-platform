@@ -4,42 +4,39 @@ A production-ready EKS platform built with Terraform, using managed node groups,
 
 ## Architecture Overview
 
+```mermaid
+flowchart TD
+    Internet(["Internet"]) --> NLB["NLB"]
+
+    subgraph AWS["AWS Account"]
+        subgraph AZ1["AZ-1"]
+            direction TB
+            PubSub1["Public Subnet<br/>NAT GW"]
+            PrivSub1["Private Subnet<br/>Nodes / Pods"]
+            IntraSub1["Intra Subnet<br/>Control Plane ENI"]
+            PubSub1 ~~~ PrivSub1 ~~~ IntraSub1
+        end
+        subgraph AZ2["AZ-2"]
+            direction TB
+            PubSub2["Public Subnet"]
+            PrivSub2["Private Subnet<br/>Nodes / Pods"]
+            IntraSub2["Intra Subnet<br/>Control Plane ENI"]
+            PubSub2 ~~~ PrivSub2 ~~~ IntraSub2
+        end
+        NLB --> PrivSub1
+        NLB --> PrivSub2
+    end
 ```
-                        ┌─────────────────────────────────────────┐
-                        │              AWS Account                 │
-                        │                                         │
-                        │   ┌─────────────┐  ┌─────────────┐    │
-                        │   │Public Subnet│  │Public Subnet│    │
-                        │   │   (AZ-1)    │  │   (AZ-2)    │    │
-                        │   │  NAT GW     │  │             │    │
-                        │   └──────┬──────┘  └─────────────┘    │
-  Internet ─────────────────► NLB  │                             │
-                        │   └──────┼──────────────────┐          │
-                        │          │                  │          │
-                        │   ┌──────▼──────┐  ┌────────▼────┐    │
-                        │   │Private Sub  │  │Private Sub  │    │
-                        │   │  Nodes/Pods │  │  Nodes/Pods │    │
-                        │   │   (AZ-1)    │  │   (AZ-2)    │    │
-                        │   └─────────────┘  └─────────────┘    │
-                        │                                         │
-                        │   ┌─────────────┐  ┌─────────────┐    │
-                        │   │ Intra Sub   │  │ Intra Sub   │    │
-                        │   │Control Plane│  │Control Plane│    │
-                        │   │   (AZ-1)    │  │   (AZ-2)    │    │
-                        │   └─────────────┘  └─────────────┘    │
-                        └─────────────────────────────────────────┘
-```
+
+- The NLB is internet-facing and gets an ENI in **both** AZs' public subnets (`kubernetes.io/role/elb` is tagged on every public subnet), then forwards to node/pod targets in the private subnets.
 
 ## Traffic Flow
 
-```
-User → CNAME record (myapp.example.com → NLB hostname)
-            ↓
-       NLB (TCP passthrough — does not touch TLS)
-            ↓
-       Envoy Gateway pod (TLS terminated here using cert-manager cert)
-            ↓
-       Your app pod
+```mermaid
+flowchart TD
+    A["User"] -->|"CNAME: myapp.example.com → NLB hostname"| B["NLB<br/>(TCP passthrough — does not touch TLS)"]
+    B --> C["Envoy Gateway pod<br/>(TLS terminated here using cert-manager cert)"]
+    C --> D["Your app pod"]
 ```
 
 - NLB is automatically provisioned by AWS when Envoy Gateway creates its `LoadBalancer` Service
