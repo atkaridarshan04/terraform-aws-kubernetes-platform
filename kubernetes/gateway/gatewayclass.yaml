@@ -1,0 +1,11 @@
+# GatewayClass — required by Gateway.spec.gatewayClassName below.
+# The envoy-gateway Helm chart does not create this itself.
+# Apply after Envoy Gateway is running (same step as gateway.yaml):
+#   kubectl apply -f kubernetes/gateway/gatewayclass.yaml
+
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: envoy-gateway
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller

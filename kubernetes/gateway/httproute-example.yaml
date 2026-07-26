@@ -9,14 +9,12 @@ kind: HTTPRoute
 metadata:
   name: my-app
   namespace: default
-  annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   parentRefs:
     - name: platform-gateway
       namespace: envoy-gateway-system
   hostnames:
-    - myapp.example.com   # Replace with your domain
+    - app.atkaridarshan.online  # Replace with your domain
   rules:
       # Redirect HTTP → HTTPS
     - matches:

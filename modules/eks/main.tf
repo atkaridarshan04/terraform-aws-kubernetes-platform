@@ -13,8 +13,9 @@ module "eks" {
   subnet_ids               = var.private_subnet_ids
   control_plane_subnet_ids = var.control_plane_subnet_ids # Intra subnets for control plane ENIs
 
-  endpoint_public_access  = var.endpoint_public_access
-  endpoint_private_access = var.endpoint_private_access
+  endpoint_public_access       = var.endpoint_public_access
+  endpoint_private_access      = var.endpoint_private_access
+  endpoint_public_access_cidrs = var.endpoint_public_access_cidrs
 
   # Valid log types: "api", "audit", "authenticator", "controllerManager", "scheduler"
   enabled_log_types = var.enabled_log_types
@@ -49,8 +50,7 @@ module "eks" {
     general = {
       ami_type       = "AL2023_x86_64_STANDARD"
       instance_types = ["t3.medium"]
-      # Use SPOT in dev to save cost, ON_DEMAND in prod for stability
-      capacity_type = var.tags["Environment"] == "dev" ? "SPOT" : "ON_DEMAND"
+      capacity_type  = var.node_capacity_type
 
       min_size     = 2
       max_size     = 5

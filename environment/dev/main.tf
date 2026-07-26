@@ -19,6 +19,7 @@ module "eks" {
 
   enable_cluster_creator_admin_permissions = local.enable_cluster_creator_admin_permissions
   kms_key_administrators                   = local.kms_key_administrators
+  node_capacity_type                       = local.node_capacity_type
 
   enabled_log_types = local.enabled_log_types
 
@@ -29,6 +30,8 @@ module "iam" {
   source       = "../../modules/iam"
   cluster_name = local.eks_cluster_name
   tags         = local.tags
+
+  depends_on = [module.eks]
 }
 
 module "helm" {

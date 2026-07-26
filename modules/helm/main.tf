@@ -1,7 +1,33 @@
 # --------------------------------------------------------------------
+# AWS Load Balancer Controller
+# Reconciles the "service.beta.kubernetes.io/aws-load-balancer-*"
+# annotations below into a real NLB with IP-target-type routing.
+# IAM role + Pod Identity association live in modules/iam.
+# --------------------------------------------------------------------
+
+resource "helm_release" "aws_load_balancer_controller" {
+  name       = "aws-load-balancer-controller"
+  repository = "https://aws.github.io/eks-charts"
+  chart      = "aws-load-balancer-controller"
+  version    = "1.11.0"
+  namespace  = "kube-system"
+
+  values = [
+    yamlencode({
+      clusterName = var.cluster_name
+      region      = var.aws_region
+      serviceAccount = {
+        create = true
+        name   = "aws-load-balancer-controller"
+      }
+    })
+  ]
+}
+
+# --------------------------------------------------------------------
 # Envoy Gateway
 # CNCF implementation of the Gateway API spec.
-# Creates a LoadBalancer Service which AWS auto-provisions an NLB for.
+# Creates a LoadBalancer Service which the controller above turns into an NLB.
 # NOTE: Gateway API CRDs must be installed manually before applying:
 #   kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.1/standard-install.yaml
 # --------------------------------------------------------------------
@@ -13,11 +39,10 @@ resource "kubernetes_namespace_v1" "envoy_gateway" {
 }
 
 resource "helm_release" "envoy_gateway" {
-  name       = "envoy-gateway"
-  repository = "https://charts.gateway.envoyproxy.io"
-  chart      = "gateway-helm"
-  version    = "v1.3.2"
-  namespace  = kubernetes_namespace_v1.envoy_gateway.metadata[0].name
+  name      = "envoy-gateway"
+  chart     = "oci://docker.io/envoyproxy/gateway-helm" # published as an OCI artifact, no classic chart repo exists
+  version   = "1.3.2"
+  namespace = kubernetes_namespace_v1.envoy_gateway.metadata[0].name
 
   values = [
     yamlencode({
@@ -33,6 +58,7 @@ resource "helm_release" "envoy_gateway" {
     })
   ]
 
+  depends_on = [helm_release.aws_load_balancer_controller]
 }
 
 # --------------------------------------------------------------------

@@ -34,6 +34,18 @@ variable "endpoint_private_access" {
   type        = bool
 }
 
+variable "endpoint_public_access_cidrs" {
+  description = "CIDR blocks allowed to reach the public EKS API server endpoint"
+  type        = list(string)
+  default     = ["0.0.0.0/0"]
+}
+
+variable "node_capacity_type" {
+  description = "Capacity type for the general node group: SPOT or ON_DEMAND"
+  type        = string
+  default     = "ON_DEMAND"
+}
+
 variable "enabled_log_types" {
   description = "List of EKS control plane log types to enable"
   type        = list(string)

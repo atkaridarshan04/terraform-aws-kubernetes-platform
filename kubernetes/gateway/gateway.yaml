@@ -13,6 +13,10 @@ kind: Gateway
 metadata:
   name: platform-gateway
   namespace: envoy-gateway-system
+  annotations:
+    # Must be on the Gateway, not the HTTPRoute — this is what cert-manager's
+    # gateway-shim watches to auto-create the Certificate below.
+    cert-manager.io/cluster-issuer: letsencrypt-prod
 spec:
   gatewayClassName: envoy-gateway
   listeners:
@@ -25,10 +29,11 @@ spec:
     - name: https
       port: 443
       protocol: HTTPS
+      hostname: app.atkaridarshan.online   # Replace with your domain — cert-manager needs this to derive the Certificate
       allowedRoutes:
         namespaces:
           from: All
       tls:
         mode: Terminate
         certificateRefs:
-          - name: platform-tls   # Created by cert-manager when an HTTPRoute requests it
+          - name: platform-tls   # Auto-created by cert-manager from the annotation + hostname above

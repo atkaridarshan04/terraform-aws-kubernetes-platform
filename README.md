@@ -73,7 +73,8 @@ environment/
 
 kubernetes/
   cert-manager/   — ClusterIssuer manifest
-  gateway/        — Gateway and example HTTPRoute manifests
+  gateway/        — GatewayClass, Gateway, and example HTTPRoute manifests
+  app/            — demo nginx Deployment + Service the example HTTPRoute routes to
 ```
 
 ## Pod IAM Permissions (EKS Pod Identity)
@@ -143,11 +144,14 @@ Edit `kubernetes/cert-manager/cluster-issuer.yaml` — set your email address, t
 kubectl apply -f kubernetes/cert-manager/cluster-issuer.yaml
 ```
 
-### 5. Apply the Gateway
+### 5. Apply the GatewayClass and Gateway
 
 ```bash
+kubectl apply -f kubernetes/gateway/gatewayclass.yaml
 kubectl apply -f kubernetes/gateway/gateway.yaml
 ```
+
+Edit `kubernetes/gateway/gateway.yaml` first — set the `https` listener's `hostname` to your real domain (cert-manager needs it to know what to request a certificate for).
 
 Get the NLB hostname assigned by AWS:
 
@@ -163,11 +167,42 @@ In your DNS provider, create:
 myapp.example.com  →  CNAME  →  <nlb-hostname>.elb.ap-south-1.amazonaws.com
 ```
 
-### 7. Deploy your app with an HTTPRoute
+### 7. Deploy the demo app and its HTTPRoute
 
-Use `kubernetes/gateway/httproute-example.yaml` as a template.
-cert-manager will automatically issue a Let's Encrypt certificate for the hostname on first request.
+`kubernetes/app/nginx-demo.yaml` is a plain nginx Deployment + Service (`my-app-service`) that
+`kubernetes/gateway/httproute-example.yaml` routes to. Use them as a template for your own app —
+swap the image/Service, and the hostname/Service name in the HTTPRoute.
 
 ```bash
+kubectl apply -f kubernetes/app/nginx-demo.yaml
 kubectl apply -f kubernetes/gateway/httproute-example.yaml
 ```
+
+cert-manager already requested the certificate when you applied the Gateway in step 5 — it
+finishes issuing once the CNAME from step 6 resolves (Let's Encrypt has to reach
+`http://<your-domain>/.well-known/acme-challenge/...` to complete the HTTP-01 challenge).
+
+### 8. Verify
+
+```bash
+# GatewayClass is accepted by Envoy Gateway
+kubectl get gatewayclass envoy-gateway
+
+# Gateway is Programmed and has an address (the NLB hostname)
+kubectl get gateway platform-gateway -n envoy-gateway-system -o wide
+
+# Certificate has issued (READY=True) — can take a few minutes after DNS propagates
+kubectl get certificate -n envoy-gateway-system
+
+# HTTPRoute is accepted and attached to the Gateway
+kubectl get httproute my-app -n default -o wide
+
+# Demo app pods are running
+kubectl get pods -l app=my-app
+
+# End-to-end check once DNS + cert are ready
+curl -v https://<your-domain>
+```
+
+If `Certificate` stays `READY=False`, it's almost always DNS — confirm the CNAME resolves
+(`dig <your-domain>`) before checking further; cert-manager retries automatically.
