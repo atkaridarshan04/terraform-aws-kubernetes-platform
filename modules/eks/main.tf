@@ -9,6 +9,11 @@ module "eks" {
   authentication_mode                      = "API"
   enable_cluster_creator_admin_permissions = var.enable_cluster_creator_admin_permissions
 
+  # enable_irsa defaults to true (not set here) - every addon role in this
+  # project uses EKS Pod Identity instead, so the OIDC provider this
+  # creates has nothing using it today. Left on deliberately (not a bug)
+  # so IRSA is available if a future addon needs it without a second apply.
+
   vpc_id                   = var.vpc_id
   subnet_ids               = var.private_subnet_ids
   control_plane_subnet_ids = var.control_plane_subnet_ids # Intra subnets for control plane ENIs
@@ -49,7 +54,7 @@ module "eks" {
   eks_managed_node_groups = {
     general = {
       ami_type       = "AL2023_x86_64_STANDARD"
-      instance_types = ["t3.medium"]
+      instance_types = var.node_instance_types
       capacity_type  = var.node_capacity_type
 
       min_size     = 2

@@ -46,6 +46,12 @@ variable "node_capacity_type" {
   default     = "ON_DEMAND"
 }
 
+variable "node_instance_types" {
+  description = "Instance types for the general node group"
+  type        = list(string)
+  default     = ["t3.medium"]
+}
+
 variable "enabled_log_types" {
   description = "List of EKS control plane log types to enable"
   type        = list(string)

@@ -83,6 +83,13 @@ resource "helm_release" "cert_manager" {
   values = [
     yamlencode({
       crds = { enabled = true }
+      # Without this, cert-manager never watches Gateway resources at all -
+      # the cert-manager.io/cluster-issuer annotation on gateway.yaml (and
+      # the whole TLS automation this project documents) silently does
+      # nothing. See https://cert-manager.io/docs/usage/gateway/.
+      config = {
+        gatewayAPI = { enabled = true }
+      }
     })
   ]
 }

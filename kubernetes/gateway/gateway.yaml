@@ -29,7 +29,7 @@ spec:
     - name: https
       port: 443
       protocol: HTTPS
-      hostname: app.atkaridarshan.online   # Replace with your domain — cert-manager needs this to derive the Certificate
+      hostname: myapp.example.com   # Replace with your domain — cert-manager needs this to derive the Certificate
       allowedRoutes:
         namespaces:
           from: All

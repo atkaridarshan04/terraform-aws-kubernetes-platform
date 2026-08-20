@@ -68,8 +68,8 @@ modules/
   helm/       — Helm chart installs (Envoy Gateway, cert-manager)
 
 environment/
-  dev/        — dev environment (SPOT nodes, single NAT)
-  prod/       — prod environment (ON_DEMAND nodes, per-AZ NAT)
+  dev/        — dev environment (ON_DEMAND t3.medium, single NAT)
+  prod/       — prod environment (ON_DEMAND t3.large, per-AZ NAT) - own state, own backend.hcl
 
 kubernetes/
   cert-manager/   — ClusterIssuer manifest
@@ -89,11 +89,15 @@ All addon IAM roles use **EKS Pod Identity**. The `eks-pod-identity-agent` addon
 
 | Parameter           | Dev           | Prod          |
 |---------------------|---------------|---------------|
-| Capacity type       | SPOT          | ON_DEMAND     |
-| Instance type       | t3.medium     | t3.medium     |
+| Capacity type       | ON_DEMAND     | ON_DEMAND     |
+| Instance type       | t3.medium     | t3.large      |
 | Min / Max / Desired | 2 / 5 / 2     | 2 / 5 / 2     |
 | Disk size           | 30 GB         | 30 GB         |
 | AMI                 | AL2023 x86_64 | AL2023 x86_64 |
+
+Both are set per-environment in that environment's `locals.tf`
+(`node_capacity_type`/`node_instance_types`), passed through to
+`modules/eks` as variables - not hardcoded in the module itself.
 
 ## EKS Addons
 
@@ -113,11 +117,39 @@ All addon IAM roles use **EKS Pod Identity**. The `eks-pod-identity-agent` addon
 
 ## Deployment
 
+Steps below use `environment/dev` - swap in `environment/prod` (and its own
+`backend.hcl`/state key) to run the same steps there; the two are
+independent state, independent clusters, run separately.
+
+### 0. Bootstrap remote state
+
+One-time, with your own admin-level AWS credentials - creates the S3 bucket
+Terraform's state lives in. `backend.hcl.example` is a template, not a
+working config (backend blocks can't reference variables, so this can't be
+wired up automatically):
+
+```bash
+aws s3api create-bucket --bucket <your-unique-bucket-name> --region ap-south-1 \
+  --create-bucket-configuration LocationConstraint=ap-south-1
+aws s3api put-bucket-versioning --bucket <your-unique-bucket-name> \
+  --versioning-configuration Status=Enabled
+aws s3api put-bucket-encryption --bucket <your-unique-bucket-name> \
+  --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
+aws s3api put-public-access-block --bucket <your-unique-bucket-name> \
+  --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+
+cd environment/dev
+cp backend.hcl.example backend.hcl   # then edit: set bucket to <your-unique-bucket-name>
+```
+
+`backend.hcl` (unlike `backend.hcl.example`) is gitignored - it's
+account-specific config, not a template. `use_lockfile = true` in it is
+Terraform >= 1.10's native S3 locking; no DynamoDB table needed.
+
 ### 1. Provision infrastructure
 
 ```bash
-cd environment/dev
-terraform init
+terraform init -backend-config=backend.hcl
 terraform plan
 terraform apply
 ```
@@ -128,6 +160,20 @@ terraform apply
 aws eks update-kubeconfig --name <cluster-name> --region ap-south-1
 ```
 
+Works immediately for whoever ran `apply` (`enable_cluster_creator_admin_permissions`
+grants exactly that one identity an EKS access entry). Being an IAM admin
+elsewhere is not the same thing - if a different person/role needs kubectl
+access later, grant them their own entry explicitly:
+
+```bash
+aws eks create-access-entry --cluster-name <cluster-name> \
+  --principal-arn <their IAM user/role ARN> --type STANDARD
+aws eks associate-access-policy --cluster-name <cluster-name> \
+  --principal-arn <their IAM user/role ARN> \
+  --policy-arn arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy \
+  --access-scope type=cluster
+```
+
 ### 3. Install Gateway API CRDs
 
 The Gateway API CRDs are not distributed as a Helm chart. Install them directly from the upstream release:
@@ -135,6 +181,19 @@ The Gateway API CRDs are not distributed as a Helm chart. Install them directly 
 ```bash
 kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.1/standard-install.yaml
 ```
+
+cert-manager was already installed by `terraform apply` in step 1, before
+these CRDs existed - it only checks for Gateway API support once, at
+startup, so it needs restarting now that they're actually present:
+
+```bash
+kubectl rollout restart deployment cert-manager -n cert-manager
+kubectl rollout status deployment cert-manager -n cert-manager
+```
+
+Skip this and the `cert-manager.io/cluster-issuer` annotation on
+`gateway.yaml` in step 5 is silently ignored - no error, no Certificate
+object ever created, nothing to debug.
 
 ### 4. Apply cert-manager ClusterIssuer
 

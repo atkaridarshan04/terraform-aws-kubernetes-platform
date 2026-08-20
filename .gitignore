@@ -21,6 +21,10 @@ crash.*.log
 *.tfvars
 *.tfvars.json
 
+# Real backend config is account-specific - only *.hcl.example is a template
+*.hcl
+!*.hcl.example
+
 # Override: Allow override files if you explicitly use them
 *.terraform.tfvars
 override.tf

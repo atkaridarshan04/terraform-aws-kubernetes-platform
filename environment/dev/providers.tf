@@ -15,6 +15,12 @@ terraform {
       version = "~> 3.0"
     }
   }
+
+  # Left empty on purpose - values come from backend.hcl (copied from
+  # backend.hcl.example) via `terraform init -backend-config=backend.hcl`,
+  # since backend blocks can't reference variables. See README.md's
+  # "0. Bootstrap remote state" for how to create the bucket first.
+  backend "s3" {}
 }
 
 provider "aws" {

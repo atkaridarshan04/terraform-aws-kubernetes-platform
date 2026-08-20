@@ -20,6 +20,7 @@ module "eks" {
   enable_cluster_creator_admin_permissions = local.enable_cluster_creator_admin_permissions
   kms_key_administrators                   = local.kms_key_administrators
   node_capacity_type                       = local.node_capacity_type
+  node_instance_types                      = local.node_instance_types
 
   enabled_log_types = local.enabled_log_types
 

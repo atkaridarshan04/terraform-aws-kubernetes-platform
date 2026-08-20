@@ -10,13 +10,13 @@ locals {
   azs            = slice(data.aws_availability_zones.available.names, 0, 2) # Use only the first 2 AZs.
 
   eks_cluster_name    = "${local.project}-${local.environment}-eks-cluster"
-  eks_cluster_version = "1.32"
+  eks_cluster_version = "1.35"
 
   endpoint_public_access  = true
   endpoint_private_access = true
 
-  # dev uses SPOT to save cost; a prod locals.tf should set this to "ON_DEMAND"
-  node_capacity_type = "SPOT"
+  node_capacity_type  = "ON_DEMAND"
+  node_instance_types = ["t3.medium"]
 
   enable_cluster_creator_admin_permissions = true
 

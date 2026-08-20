@@ -14,7 +14,7 @@ spec:
     - name: platform-gateway
       namespace: envoy-gateway-system
   hostnames:
-    - app.atkaridarshan.online  # Replace with your domain
+    - myapp.example.com  # Replace with your domain
   rules:
       # Redirect HTTP → HTTPS
     - matches:
