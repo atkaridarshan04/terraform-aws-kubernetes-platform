@@ -4,6 +4,15 @@ A production-ready EKS platform built with Terraform, using managed node groups,
 
 ## Architecture Overview
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/architecture-dark.svg">
+  <img src="./docs/assets/architecture-light.svg" alt="Architecture: A Kubernetes cluster across two zones, with one way in and automatic HTTPS">
+</picture>
+
+[Open the diagram in full size](./docs/assets/architecture-full.png)
+
+### Subnets
+
 ```mermaid
 flowchart TD
     Internet(["Internet"]) --> NLB["NLB"]
@@ -31,13 +40,6 @@ flowchart TD
 - The NLB is internet-facing and gets an ENI in **both** AZs' public subnets (`kubernetes.io/role/elb` is tagged on every public subnet), then forwards to node/pod targets in the private subnets.
 
 ## Traffic Flow
-
-```mermaid
-flowchart TD
-    A["User"] -->|"CNAME: myapp.example.com → NLB hostname"| B["NLB<br/>(TCP passthrough — does not touch TLS)"]
-    B --> C["Envoy Gateway pod<br/>(TLS terminated here using cert-manager cert)"]
-    C --> D["Your app pod"]
-```
 
 - NLB is automatically provisioned by AWS when Envoy Gateway creates its `LoadBalancer` Service
 - TLS terminated **inside the cluster** by Envoy using a cert-manager certificate
